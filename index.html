@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="uz">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Shaxsiy Shaxmat Yordamchisi</title>
+
+    <!-- Chessboard.js CSS -->
+    <link
+      rel="stylesheet"
+      href="https://unpkg.com/@chrisoakman/chessboardjs@1.0.0/dist/chessboard-1.0.0.min.css"
+    />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <!-- Ko'p o'yinli menyu -->
+    <div class="games-menu-wrapper">
+      <div class="game-tabs" id="game-tabs"></div>
+      <button class="btn-new-game" id="btn-new-game">+ Yangi o‘yin</button>
+    </div>
+
+    <div class="app-container">
+      <!-- Chap tomon: Eval bar va Shaxmat taxtasi -->
+      <div class="board-section">
+        <div class="eval-bar-container" title="Pozitsiya bahosi">
+          <div class="eval-score-label" id="eval-bar-text">0.0</div>
+          <div class="eval-fill" id="eval-fill"></div>
+        </div>
+
+        <div class="board-wrapper" id="board-wrapper">
+          <div id="board"></div>
+          <svg id="arrow-overlay" viewBox="0 0 480 480"></svg>
+        </div>
+      </div>
+
+      <!-- O'ng tomon: Tahlil va Boshqaruv paneli -->
+      <div class="panel">
+        <div class="header">
+          <h2 id="active-game-title">O‘yin #1</h2>
+          <span class="status-badge" id="engine-status"
+            >Dvigatel yuklanmoqda...</span
+          >
+        </div>
+
+        <!-- Sizning rangingiz -->
+        <div class="side-selector">
+          <button class="side-btn active" id="btn-play-white">
+            ♔ Men Oqman
+          </button>
+          <button class="side-btn" id="btn-play-black">♚ Men Qoraman</button>
+        </div>
+
+        <!-- Material (donalar) farqi -->
+        <div class="material-bar">
+          <div class="material-side">
+            <span class="material-label">Oq:</span>
+            <span class="captured-pieces" id="captured-by-white"></span>
+            <span class="material-diff" id="diff-white"></span>
+          </div>
+          <div class="material-side">
+            <span class="material-label">Qora:</span>
+            <span class="captured-pieces" id="captured-by-black"></span>
+            <span class="material-diff" id="diff-black"></span>
+          </div>
+        </div>
+
+        <div class="engine-box">
+          <div class="best-move-row">
+            <div>
+              <div class="best-move-title" id="best-move-title">
+                Siz uchun eng yaxshi yurish
+              </div>
+              <div class="best-move-val" id="best-move">-</div>
+            </div>
+            <div style="text-align: right">
+              <div class="best-move-title">
+                Baho (Depth <span id="current-depth">0</span>)
+              </div>
+              <div class="eval-val" id="eval-score">0.00</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="depth-control">
+          <span
+            >Tahlil chuqurligi:
+            <strong id="target-depth-label" style="color: #fff"
+              >16</strong
+            ></span
+          >
+          <input type="range" id="depth-slider" min="8" max="24" value="16" />
+        </div>
+
+        <!-- Tugmalar: 2 qator x 3 ustun -->
+        <div class="controls">
+          <button id="btn-undo">⬅ Ortga</button>
+          <button id="btn-redo">➡ Oldinga</button>
+          <button id="btn-reset">↺ Boshidan</button>
+          <button id="btn-setup-pos">✎ Pozitsiya</button>
+          <button id="btn-analyze-1" class="primary">▶ Tahlil 1</button>
+          <button id="btn-analyze-2" class="secondary-accent">
+            ▶ Tahlil 2
+          </button>
+        </div>
+
+        <div class="history-group">
+          <div class="history-header">
+            <label>Yurishlar tarixi:</label>
+            <span id="move-count-label">0 yurish</span>
+          </div>
+          <div class="moves-history" id="pgn-display">Yurish boshlang...</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Piyoda aylanishi (Promotion) modali -->
+    <div class="modal-backdrop" id="promo-modal" aria-hidden="true">
+      <div class="promo-card">
+        <div class="promo-title">Piyodani qaysi donaga aylantirasiz?</div>
+        <div class="promo-options">
+          <button type="button" class="promo-btn" data-piece="q">
+            ♕<span>Vazir</span>
+          </button>
+          <button type="button" class="promo-btn" data-piece="r">
+            ♖<span>Rux</span>
+          </button>
+          <button type="button" class="promo-btn" data-piece="b">
+            ♗<span>Fil</span>
+          </button>
+          <button type="button" class="promo-btn" data-piece="n">
+            ♘<span>Ot</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Pozitsiya kiritish modali -->
+    <div class="modal-backdrop" id="pos-modal" aria-hidden="true">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h3>Joriy holatni tez kiritish</h3>
+          <button type="button" class="modal-close" id="btn-close-modal">
+            ×
+          </button>
+        </div>
+
+        <div class="setup-tabs">
+          <button type="button" class="setup-tab active" data-mode="board">
+            Taxtada belgilash
+          </button>
+          <button type="button" class="setup-tab" data-mode="fenpgn">
+            FEN / PGN qo‘yish
+          </button>
+        </div>
+
+        <!-- 1-usul: Taxtada belgilash -->
+        <div class="setup-pane active" id="pane-board">
+          <div class="setup-body">
+            <div id="setup-board" class="setup-board"></div>
+
+            <div class="setup-controls">
+              <div class="palette-label">Donani tanlang (katakka bosing):</div>
+              <div class="piece-palette" id="piece-palette">
+                <button
+                  type="button"
+                  class="palette-btn active"
+                  data-piece="wP"
+                >
+                  ♙
+                </button>
+                <button type="button" class="palette-btn" data-piece="wN">
+                  ♘
+                </button>
+                <button type="button" class="palette-btn" data-piece="wB">
+                  ♗
+                </button>
+                <button type="button" class="palette-btn" data-piece="wR">
+                  ♖
+                </button>
+                <button type="button" class="palette-btn" data-piece="wQ">
+                  ♕
+                </button>
+                <button type="button" class="palette-btn" data-piece="wK">
+                  ♔
+                </button>
+
+                <button type="button" class="palette-btn" data-piece="bP">
+                  ♟
+                </button>
+                <button type="button" class="palette-btn" data-piece="bN">
+                  ♞
+                </button>
+                <button type="button" class="palette-btn" data-piece="bB">
+                  ♝
+                </button>
+                <button type="button" class="palette-btn" data-piece="bR">
+                  ♜
+                </button>
+                <button type="button" class="palette-btn" data-piece="bQ">
+                  ♛
+                </button>
+                <button type="button" class="palette-btn" data-piece="bK">
+                  ♚
+                </button>
+
+                <button
+                  type="button"
+                  class="palette-btn danger-tool"
+                  data-piece="CLEAR"
+                  title="Katakni tozalash"
+                >
+                  🗑 O‘chirish
+                </button>
+              </div>
+
+              <div class="setup-row">
+                <label>Yurish navbati:</label>
+                <select id="setup-turn">
+                  <option value="w">Oqlar (w)</option>
+                  <option value="b">Qoralar (b)</option>
+                </select>
+              </div>
+
+              <div class="setup-row">
+                <label>Rokirovka:</label>
+                <div class="castling-checks">
+                  <label
+                    ><input type="checkbox" id="cast-wk" checked /> Oq
+                    0-0</label
+                  >
+                  <label
+                    ><input type="checkbox" id="cast-wq" checked /> Oq
+                    0-0-0</label
+                  >
+                  <label
+                    ><input type="checkbox" id="cast-bk" checked /> Qora
+                    0-0</label
+                  >
+                  <label
+                    ><input type="checkbox" id="cast-bq" checked /> Qora
+                    0-0-0</label
+                  >
+                </div>
+              </div>
+
+              <div class="setup-presets">
+                <button type="button" id="btn-setup-start">Boshlang‘ich</button>
+                <button type="button" id="btn-setup-clear">Bo‘sh taxta</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 2-usul: FEN / PGN -->
+        <div class="setup-pane" id="pane-fenpgn">
+          <label class="palette-label" for="raw-pos-input">
+            FEN satri yoki PGN yurishlarini tashlang:
+          </label>
+          <textarea
+            id="raw-pos-input"
+            rows="5"
+            placeholder="Masalan: rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1&#10;yoki&#10;1. e4 e5 2. Nf3 Nc6"
+          ></textarea>
+        </div>
+
+        <div class="setup-error" id="setup-error"></div>
+
+        <div class="modal-footer">
+          <button type="button" id="btn-cancel-setup">Bekor qilish</button>
+          <button type="button" class="primary" id="btn-apply-setup">
+            Holatga o‘tish va tahlil
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- jQuery, Chess.js va Chessboard.js -->
+    <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+    <script src="https://unpkg.com/@chrisoakman/chessboardjs@1.0.0/dist/chessboard-1.0.0.min.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>
